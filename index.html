@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Soul Rush — Boss Rush 3D</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Pinned Three.js 0.187.0 + addons ES-module importmap (launch over HTTP / GitHub Pages) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="viewport">
+    <canvas id="game-canvas" aria-label="Soul Rush 3D Boss Duel Arena"></canvas>
+
+    <!-- Lightweight Atmospheric Dark Souls II Edge Vignette (tightens during Eclipse Cataclysm) -->
+    <div id="vignette" class="vignette" aria-hidden="true"></div>
+
+    <!-- 3D-Projected Combat Markers (Lock-On Dot, Perilous Kanji, Roll-Only AOE Flash, Guard Break & Deathblow) -->
+    <div id="marker-lockon" class="world-marker lockon hidden" aria-hidden="true"></div>
+    <div id="marker-perilous" class="world-marker perilous hidden" aria-hidden="true">危</div>
+    <div id="marker-aoe" class="world-marker aoe-flash hidden" aria-hidden="true">
+      <div class="aoe-emblem">!</div>
+      <div class="aoe-label">ROLL ONLY</div>
+    </div>
+    <div id="marker-jump" class="world-marker jump-cue hidden" aria-hidden="true">
+      <div class="jump-arrow">▲</div>
+      <div class="jump-label">JUMP!</div>
+    </div>
+    <div id="marker-guardbreak" class="world-marker guardbreak hidden" aria-hidden="true">GUARD BREAK</div>
+    <div id="marker-posturebreak" class="world-marker posturebreak hidden" aria-hidden="true">POSTURE BROKEN</div>
+    <div id="marker-deathblow" class="world-marker deathblow hidden" aria-hidden="true">
+      <div class="deathblow-ring"></div>
+      <div class="deathblow-core"></div>
+      <span id="deathblow-prompt" class="deathblow-prompt hidden">L-CLICK / E</span>
+    </div>
+
+    <!-- Sleek Sekiro / Elden Ring In-Fight HUD -->
+    <div id="hud" class="hud hidden">
+      <!-- Top-Center Boss Health Bar + Center-Expanding Sekiro Posture Gauge -->
+      <div class="hud-boss">
+        <div class="boss-header">
+          <span id="hud-boss-name" class="boss-name">The Horned Gale, Kuroda</span>
+          <span id="hud-boss-phase" class="boss-phase hidden">Storm Unsheathed</span>
+        </div>
+        <div class="boss-hp-track">
+          <div id="boss-hp-trail" class="bar-trail"></div>
+          <div id="boss-hp-fill" class="boss-hp-fill"></div>
+        </div>
+        <div class="posture-wrap">
+          <div class="posture-track">
+            <div id="boss-posture-fill" class="posture-fill"></div>
+          </div>
+          <span id="hud-posture-tag" class="posture-tag hidden">STAGGERED</span>
+        </div>
+      </div>
+
+      <!-- Bottom-Left Compact Player Vitality, Sekiro Center-Expanding Posture Bar & 4 Healing Gourds -->
+      <div class="hud-player">
+        <div class="player-meta">
+          <span id="hud-player-label" class="player-label">Shadow Shinobi</span>
+          <span id="hud-hp-num" class="player-hp-num">160 / 160</span>
+        </div>
+        <div class="player-hp-track">
+          <div id="player-hp-trail" class="bar-trail"></div>
+          <div id="player-hp-fill" class="player-hp-fill"></div>
+        </div>
+        <div class="player-posture-wrap" aria-label="Player Posture">
+          <div class="player-posture-track">
+            <div id="player-posture-fill" class="posture-fill"></div>
+          </div>
+          <span id="hud-player-posture-tag" class="player-posture-tag hidden">POSTURE BROKEN</span>
+        </div>
+        <div class="gourd-bar" aria-label="Healing Gourds">
+          <span class="gourd-key">R</span>
+          <span id="gourd-0" class="gourd-icon full"></span>
+          <span id="gourd-1" class="gourd-icon full"></span>
+          <span id="gourd-2" class="gourd-icon full"></span>
+          <span id="gourd-3" class="gourd-icon full"></span>
+          <div id="hud-flurry" class="flurry-badge hidden" aria-label="Crimson Flurry Special">
+            <div id="flurry-sweep" class="flurry-sweep"></div>
+            <span class="flurry-key">LMB+RMB</span>
+            <span id="flurry-label" class="flurry-label">FLURRY</span>
+          </div>
+          <div id="hud-shuriken" class="shuriken-hud hidden" aria-label="Cyber Shurikens">
+            <span class="shuriken-key">L+R / V</span>
+            <span id="shuriken-0" class="shuriken-pip full"></span>
+            <span id="shuriken-1" class="shuriken-pip full"></span>
+            <span id="shuriken-2" class="shuriken-pip full"></span>
+          </div>
+          <div id="hud-chain" class="chain-badge hidden" aria-label="Iron Chain-Hook">
+            <div id="chain-sweep" class="chain-sweep"></div>
+            <span class="chain-key">V</span>
+            <span id="chain-label" class="chain-label">CHAIN</span>
+          </div>
+          <div id="hud-q-special" class="q-badge" aria-label="Signature Special">
+            <div id="q-special-sweep" class="q-sweep"></div>
+            <span class="q-key">Q</span>
+            <span id="q-special-label" class="q-label">SPECIAL</span>
+          </div>
+          <span id="hud-deflect-badge" class="deflect-badge hidden">DEFLECT ×2</span>
+        </div>
+      </div>
+
+      <!-- Updated Bottom-Right Exact Control Strip -->
+      <div id="hud-hints" class="hud-hints">
+        <span><kbd>WASD</kbd> Move</span>
+        <span><kbd>Shift+WASD</kbd> Run</span>
+        <span><kbd>L-Click</kbd> Slash / Air</span>
+        <span><kbd>2× L-Click</kbd> / <kbd>Q</kbd> Heavy / Plunge</span>
+        <span><kbd>R-Click</kbd> Parry / Guard</span>
+        <span><kbd>E</kbd> Thrust</span>
+        <span><kbd>F</kbd> Jump</span>
+        <span><kbd>Space</kbd> Roll</span>
+        <span><kbd>R</kbd> Gourd</span>
+        <span><kbd>Tab</kbd> Lock-On</span>
+      </div>
+    </div>
+
+    <!-- Top-Right Utility Controls (Includes Live GFX: HIGH / LOW Preset Toggle) -->
+    <div class="utility-bar">
+      <button id="btn-gfx" class="util-btn active" type="button" title="Toggle Graphics Preset (HIGH / LOW)">GFX: HIGH</button>
+      <button id="btn-mute" class="util-btn" type="button" title="Toggle Audio (M)">SFX</button>
+      <button id="btn-hud" class="util-btn" type="button" title="Toggle HUD (U)">HUD</button>
+      <button id="btn-hints" class="util-btn" type="button" title="Toggle Hints (H)">?</button>
+      <button id="btn-pause" class="util-btn hidden" type="button" title="Pause (Esc)">II</button>
+    </div>
+
+    <!-- Optional Live Adaptive AI Debug Telemetry (?debug=1) & Performance Telemetry (?perf=1) -->
+    <pre id="perf-hud" class="perf-hud hidden" aria-live="off"></pre>
+    <pre id="debug-ai" class="debug-ai hidden"></pre>
+
+    <!-- Phase II / Phase III Transition Banner -->
+    <div id="phase-banner" class="phase-banner hidden">
+      <div class="banner-rule"></div>
+      <div id="phase-banner-main" class="banner-main">STORM UNSHEATHED</div>
+      <div id="phase-banner-sub" class="banner-sub">The Horned Gale, Kuroda</div>
+      <div class="banner-rule"></div>
+    </div>
+
+    <!-- Minimalist Translucent Dark-Ink Title Overlay -->
+    <section id="overlay-title" class="overlay">
+      <div class="ink-card title-card">
+        <div id="title-eyebrow" class="eyebrow">THE SUN'S REALM · BOSS IV</div>
+        <h1 id="title-main" class="title-main">THE SUN KING</h1>
+        <div id="title-sub" class="title-sub">SOLAR MONARCH · LORD OF GOLDEN CINDER</div>
+        <div class="hairline"></div>
+        <p id="title-flavor" class="title-flavor">Deflect the Dawn Blades. Leap the Fire Line. Chain the Monarch.</p>
+
+        <div class="selector-grid">
+          <div class="selector-row">
+            <span class="selector-lbl">BOSS</span>
+            <div id="selector-boss" class="roster-pills grid-4">
+              <button type="button" class="pill-btn" data-boss="kuroda">I · Kuroda</button>
+              <button type="button" class="pill-btn" data-boss="white_snake">II · White Snake</button>
+              <button type="button" class="pill-btn" data-boss="vardar">III · Vardar</button>
+              <button type="button" class="pill-btn active" data-boss="sun_king">IV · The Sun King</button>
+              <button type="button" class="pill-btn rival" data-boss="boss_shinobi">V · Shadow Shinobi</button>
+              <button type="button" class="pill-btn rival" data-boss="boss_vanguard">VI · Scarred Vanguard</button>
+              <button type="button" class="pill-btn rival" data-boss="boss_nobody">VII · The Nobody</button>
+              <button type="button" class="pill-btn rival" data-boss="boss_crow">VIII · The Crow</button>
+            </div>
+          </div>
+          <div class="selector-row">
+            <span class="selector-lbl">FIGHTER</span>
+            <div id="selector-fighter" class="roster-pills grid-4">
+              <button type="button" class="pill-btn" data-fighter="shinobi">Shadow Shinobi</button>
+              <button type="button" class="pill-btn" data-fighter="vanguard">Scarred Vanguard</button>
+              <button type="button" class="pill-btn" data-fighter="nobody">The Nobody</button>
+              <button type="button" class="pill-btn active" data-fighter="crow">The Crow</button>
+              <button type="button" class="pill-btn boss-playable" data-fighter="kuroda">Kuroda</button>
+              <button type="button" class="pill-btn boss-playable" data-fighter="white_snake">White Snake</button>
+              <button type="button" class="pill-btn boss-playable" data-fighter="vardar">Vardar</button>
+              <button type="button" class="pill-btn boss-playable" data-fighter="sun_king">The Sun King</button>
+            </div>
+          </div>
+          <div class="selector-row">
+            <span class="selector-lbl">ARENA</span>
+            <div id="selector-arena" class="roster-pills grid-4">
+              <button type="button" class="pill-btn" data-arena="temple">I · Maple Temple</button>
+              <button type="button" class="pill-btn" data-arena="sanctuary">II · Gothic Cathedral</button>
+              <button type="button" class="pill-btn" data-arena="rooftop">III · Neon Rooftop</button>
+              <button type="button" class="pill-btn active" data-arena="sun_realm">IV · The Sun's Realm</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="title-controls-brief" class="controls-brief">
+          <div><kbd>WASD</kbd> Free Move / Strafe</div>
+          <div><kbd>L-Click</kbd> Slash / Air Cleave</div>
+          <div><kbd>Shift+L-Click</kbd> / <kbd>Q</kbd> Heavy / Plunge</div>
+          <div><kbd>R-Click</kbd> Parry / Hold Guard (0 HP)</div>
+          <div><kbd>L+R Click</kbd> / <kbd>E</kbd> Crimson Flurry (1.5×)</div>
+          <div><kbd>F</kbd> Jump (Leap Low Waves)</div>
+          <div><kbd>Space</kbd> Dodge Roll (i-Frames)</div>
+          <div><kbd>R</kbd> Gourd (×4) · <kbd>Tab</kbd>/<kbd>C</kbd> Lock-On</div>
+        </div>
+
+        <button id="btn-fight" class="btn-primary" type="button">FIGHT</button>
+        <div class="enter-hint">Press <kbd>Enter</kbd> to draw steel · <kbd>MMB</kbd> drag / <kbd>Scroll</kbd> orbit &amp; zoom</div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="overlay-pause" class="overlay hidden">
+      <div class="ink-card modal-card">
+        <h2 class="modal-heading">PAUSED</h2>
+        <div class="hairline"></div>
+        <div class="modal-buttons">
+          <button id="btn-resume" class="btn-primary" type="button">RESUME</button>
+          <button id="btn-retry-pause" class="btn-ghost" type="button">RETRY</button>
+          <button id="btn-title-pause" class="btn-ghost" type="button">TITLE</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Victory / Defeat Overlay -->
+    <section id="overlay-end" class="overlay hidden">
+      <div id="end-card" class="ink-card end-card">
+        <div class="hairline"></div>
+        <h2 id="end-title" class="end-heading">SHINOBI EXECUTION</h2>
+        <div id="end-sub" class="end-sub">The Horned Gale Silenced</div>
+        <div class="hairline"></div>
+        <div id="end-nohit" class="nohit-crest hidden">NO-HIT DUEL</div>
+        <div class="end-stats">
+          <div><span class="st-lbl">TIME</span><span id="st-time" class="st-val">0:00</span></div>
+          <div><span class="st-lbl">DEFLECTS</span><span id="st-deflects" class="st-val">0</span></div>
+          <div><span class="st-lbl">DEATHBLOWS</span><span id="st-deathblows" class="st-val">0</span></div>
+          <div><span class="st-lbl">DMG TAKEN</span><span id="st-dmg" class="st-val">0</span></div>
+        </div>
+        <div class="modal-buttons row">
+          <button id="btn-retry" class="btn-primary" type="button">RETRY</button>
+          <button id="btn-title-end" class="btn-ghost" type="button">TITLE</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recoverable WebGL / Runtime Error Overlay (Prevents Silent Browser Crash) -->
+    <section id="error-overlay" class="overlay hidden" role="alertdialog" aria-labelledby="err-title">
+      <div class="ink-card modal-card error-card">
+        <h2 id="err-title" class="modal-heading err-heading">GRAPHICS ERROR</h2>
+        <div class="hairline"></div>
+        <p id="err-msg" class="err-msg"></p>
+        <div class="modal-buttons row">
+          <button id="btn-err-reload" class="btn-primary" type="button">RELOAD</button>
+          <button id="btn-err-dismiss" class="btn-ghost" type="button">DISMISS</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/engine.js"></script>
+</body>
+</html>
